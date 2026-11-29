@@ -1,0 +1,32 @@
+{
+  "name": "dr-leitao",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Organização financeira pessoal com comandos de voz",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env.local --env-file-if-exists=.env servidor/index.js",
+    "migrate": "node --env-file-if-exists=.env.local --env-file-if-exists=.env servidor/migrate.js",
+    "build": "node scripts/build.js",
+    "test": "node --test testes/*.test.js incremento/testes.js"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.8",
+    "@neon/env": "^2.1.11",
+    "bcryptjs": "^3.0.2",
+    "connect-pg-simple": "^10.0.0",
+    "express": "^5.1.0",
+    "express-rate-limit": "^8.1.0",
+    "express-session": "^1.18.2",
+    "helmet": "^8.1.0",
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@neon/auth": "^0.8.2",
+    "jsdom": "^31.0.1",
+    "supertest": "^7.1.4"
+  }
+}

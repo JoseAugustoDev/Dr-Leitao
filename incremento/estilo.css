@@ -78,6 +78,14 @@ input, select { color: inherit; background: #fff; border: 1px solid #c7d8cc; }
 input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #90c7a5; outline-offset: 2px; }
 button { margin-top: 20px; color: #fff; background: #255a3e; border: 0; cursor: pointer; font-weight: 700; }
 button:hover { background: #183e2b; }
+button:disabled { opacity: .6; cursor: wait; }
+.acesso { max-width: 480px; margin-top: 24px; }
+.conta-barra { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; overflow-wrap: anywhere; }
+.conta-barra button { width: auto; margin: 0; }
+.botao-secundario { color: #255a3e; background: #fff; border: 1px solid #87a991; }
+.botao-secundario:hover { background: #edf6ef; }
+.botao-voz { background: #426b57; }
+.filtros { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .botao-limpar { color: #8b2525; background: #fff; border: 1px solid #c99595; }
 .botao-limpar:hover { background: #fff2f2; }
 .mensagem { min-height: 1.5em; margin: 10px 0 0; font-size: 0.9rem; }
@@ -95,3 +103,4 @@ button:hover { background: #183e2b; }
   .bloco { padding: 20px; }
   .colunas { grid-template-columns: 1fr; gap: 20px; }
 }
+@media (max-width: 400px) { .filtros { grid-template-columns: 1fr; gap: 0; } }

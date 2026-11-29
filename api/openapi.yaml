@@ -1,0 +1,144 @@
+openapi: 3.0.3
+info:
+  title: API Dr. Leitão
+  version: 1.0.0
+  description: >-
+    API na mesma origem da interface. As operações de escrita exigem o cabeçalho
+    X-Requested-With com valor DrLeitao; as sessões usam cookie HttpOnly.
+servers:
+  - url: /api
+security:
+  - sessao: []
+paths:
+  /cadastro:
+    post:
+      summary: Cria conta e inicia sessão
+      security: []
+      parameters: [{ $ref: '#/components/parameters/escrita' }]
+      requestBody: { $ref: '#/components/requestBodies/credenciais' }
+      responses:
+        '201': { description: Conta criada; cookie de sessão enviado }
+        '400': { description: Dados inválidos }
+        '409': { description: Conta não criada }
+  /login:
+    post:
+      summary: Inicia sessão
+      security: []
+      parameters: [{ $ref: '#/components/parameters/escrita' }]
+      requestBody: { $ref: '#/components/requestBodies/credenciais' }
+      responses:
+        '200': { description: Sessão criada; retorna email }
+        '401': { description: Credenciais inválidas }
+  /sessao:
+    get:
+      summary: Consulta a conta autenticada
+      responses:
+        '200': { description: Retorna email }
+        '401': { description: Sem sessão }
+  /logout:
+    post:
+      summary: Encerra a sessão atual
+      parameters: [{ $ref: '#/components/parameters/escrita' }]
+      responses:
+        '204': { description: Sessão encerrada }
+  /conta:
+    delete:
+      summary: Exclui a conta, sessões e lançamentos
+      parameters: [{ $ref: '#/components/parameters/escrita' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [senha]
+              properties: { senha: { type: string } }
+      responses:
+        '204': { description: Conta excluída }
+        '401': { description: Senha incorreta ou sem sessão }
+  /lancamentos:
+    get:
+      summary: Lista os lançamentos e retorna resumo dos resultados
+      parameters:
+        - { name: mes, in: query, schema: { type: string, example: '2026-11' } }
+        - { name: categoria, in: query, schema: { type: string, maxLength: 40 } }
+      responses:
+        '200':
+          description: Lista e resumo em centavos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  lancamentos: { type: array, items: { $ref: '#/components/schemas/LancamentoSalvo' } }
+                  resumo:
+                    type: object
+                    properties: { entradas: { type: integer, format: int64 }, saidas: { type: integer, format: int64 }, saldo: { type: integer, format: int64 } }
+    post:
+      summary: Cadastra uma receita ou despesa
+      parameters: [{ $ref: '#/components/parameters/escrita' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Lancamento' }
+      responses:
+        '201': { description: Lançamento criado com id e centavos }
+        '400': { description: Dados inválidos }
+    delete:
+      summary: Apaga todos os lançamentos da conta, independentemente dos filtros
+      parameters: [{ $ref: '#/components/parameters/escrita' }]
+      responses:
+        '204': { description: Lançamentos apagados }
+  /importacao:
+    post:
+      summary: Importa atomicamente até 1000 lançamentos locais, sem duplicar seus IDs
+      parameters: [{ $ref: '#/components/parameters/escrita' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lancamentos]
+              properties:
+                lancamentos: { type: array, maxItems: 1000, items: { $ref: '#/components/schemas/LancamentoSalvo' } }
+      responses:
+        '200': { description: Retorna as quantidades importados e ignorados }
+        '400': { description: Dados inválidos; nada foi importado }
+components:
+  securitySchemes:
+    sessao: { type: apiKey, in: cookie, name: connect.sid }
+  parameters:
+    escrita: { name: X-Requested-With, in: header, required: true, schema: { type: string, enum: [DrLeitao] } }
+  requestBodies:
+    credenciais:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [email, senha]
+            properties: { email: { type: string, format: email }, senha: { type: string, minLength: 8, description: Máximo de 72 bytes UTF-8 } }
+  schemas:
+    Lancamento:
+      type: object
+      required: [tipo, descricao, valor, data]
+      properties:
+        tipo: { type: string, enum: [receita, despesa] }
+        descricao: { type: string, maxLength: 80 }
+        valor: { type: string, example: '50,90' }
+        data: { type: string, format: date }
+        categoria: { type: string, maxLength: 40, description: Obrigatória para despesa }
+        situacao: { type: string, enum: [paga, pendente], description: Obrigatória para despesa }
+    LancamentoSalvo:
+      type: object
+      required: [id, tipo, descricao, centavos, data]
+      properties:
+        id: { type: string }
+        tipo: { type: string, enum: [receita, despesa] }
+        descricao: { type: string, maxLength: 80 }
+        centavos: { type: integer, format: int64, minimum: 1, maximum: 100000000000 }
+        data: { type: string, format: date }
+        categoria: { type: string, maxLength: 40 }
+        situacao: { type: string, nullable: true, enum: [paga, pendente] }

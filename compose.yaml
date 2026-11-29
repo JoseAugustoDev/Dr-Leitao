@@ -1,0 +1,28 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: drleitao
+      POSTGRES_USER: drleitao
+      POSTGRES_PASSWORD: desenvolvimento
+    volumes:
+      - dados_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drleitao -d drleitao"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  app:
+    build: .
+    environment:
+      DATABASE_URL: postgres://drleitao:desenvolvimento@db:5432/drleitao
+      SESSION_SECRET: segredo-local-substitua-em-producao
+      NODE_ENV: development
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  dados_postgres:

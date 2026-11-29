@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: dr-leitao
+    runtime: docker
+    plan: free
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: SESSION_SECRET
+        generateValue: true
