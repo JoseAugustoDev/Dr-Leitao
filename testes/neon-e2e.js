@@ -15,10 +15,11 @@ async function chamada(caminho, { metodo = 'GET', corpo } = {}) {
   return resposta;
 }
 async function principal() {
-  const cadastro = await chamada('/api/cadastro', { metodo: 'POST', corpo: { email, senha } });
+  const cadastro = await chamada('/api/cadastro', { metodo: 'POST', corpo: { email, senha, nome: 'Teste temporário', nascimento: '2000-01-01' } });
   assert.equal(cadastro.status, 201, 'cadastro'); criada = true;
   console.log('Cadastro e sessão: HTTP 201');
   const item = { tipo: 'despesa', descricao: 'Teste de integração', valor: '50', data: '2026-11-29', categoria: 'Teste', situacao: 'paga' };
+  assert.equal((await chamada('/api/categorias', { metodo: 'POST', corpo: { nome: 'Teste' } })).status, 201);
   const gravar = await chamada('/api/lancamentos', { metodo: 'POST', corpo: item });
   assert.equal(gravar.status, 201, 'gravação');
   const listar = await chamada('/api/lancamentos');

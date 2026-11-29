@@ -9,7 +9,7 @@ Projeto acadêmico de organização financeira pessoal do IFES. Permite criar um
 - Contas individuais, com senhas armazenadas como hash e sessões persistidas no banco.
 - Receitas e despesas com data, categoria e situação; filtros por mês e categoria. O saldo inclui todas as receitas e apenas despesas pagas, respeitando os filtros aplicados.
 - Comandos de voz como “comprei uma blusa por 50 reais” e “recebi meu salário de 4000”. O aplicativo sugere os campos para conferência; não salva automaticamente.
-- Importação opcional dos dados da versão anterior, limpeza de lançamentos e exclusão de conta com seus dados.
+- Cadastro de categorias nas configurações, limpeza de lançamentos e exclusão de conta com seus dados.
 
 Os módulos de ensino financeiro, cartão, faturas, plano de quitação, alertas e PDF estão fora deste incremento.
 
@@ -53,31 +53,9 @@ Use o Chrome, permita o microfone e tenha conexão com a internet. Clique em **D
 - “Paguei conta de luz por 50 reais e 90 centavos”;
 - “Recebi meu salário de quatro mil reais”.
 
-A interpretação aceita os verbos `comprei`, `gastei`, `paguei`, `recebi` e `ganhei`, seguidos de uma descrição e de `por` ou `de` e do valor. O reconhecimento é configurado para `pt-BR`; essa configuração não garante rejeição perfeita de outros idiomas. Despesas ditadas sugerem a categoria **Outros**, a data atual e a situação **paga**. Revise e corrija os campos antes de clicar em cadastrar.
+A interpretação aceita os verbos `comprei`, `gastei`, `paguei`, `recebi` e `ganhei`, seguidos de uma descrição e de `por` ou `de` e do valor. O reconhecimento é configurado para `pt-BR`; essa configuração não garante rejeição perfeita de outros idiomas. Despesas ditadas sugerem a data atual e a situação **paga**; selecione uma categoria cadastrada. Revise e corrija os campos antes de clicar em cadastrar.
 
 O suporte à Web Speech API depende do navegador, do dispositivo e do serviço de reconhecimento, que pode receber o áudio. Caso não esteja disponível, use o cadastro manual. O navegador exige contexto seguro: HTTPS ou localhost.
-
-## Importar a versão anterior
-
-Depois de entrar, use **Importar dados deste navegador** quando o botão aparecer. A importação copia os dados preservando o armazenamento original e identifica os registros já importados para evitar duplicatas. Limite: 1.000 registros e 256 KB por solicitação.
-
-O armazenamento local pertence ao endereço do site. Se a versão antiga estiver no GitHub Pages e a nova estiver no Render, abra **a versão antiga no navegador que contém os dados** antes de desativá-la. No console de desenvolvedor dessa página, execute o código abaixo para baixar um arquivo JSON:
-
-```js
-const dados = localStorage.getItem('dr-leitao-lancamentos-v1');
-if (dados) {
-  const url = URL.createObjectURL(new Blob([dados], { type: 'application/json' }));
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = 'dr-leitao-lancamentos.json';
-  link.click();
-  URL.revokeObjectURL(url);
-} else {
-  console.log('Nenhum lançamento encontrado neste navegador.');
-}
-```
-
-Entre na nova aplicação, selecione o JSON na área de importação e confirme. Confira os dados antes de apagar qualquer cópia antiga. Se o arquivo contiver dados inválidos, a importação inteira será rejeitada.
 
 ## Publicação gratuita: Render + Neon
 

@@ -79,7 +79,9 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px s
 button { margin-top: 20px; color: #fff; background: #255a3e; border: 0; cursor: pointer; font-weight: 700; }
 button:hover { background: #183e2b; }
 button:disabled { opacity: .6; cursor: wait; }
-.acesso { max-width: 480px; margin-top: 24px; }
+.acesso { max-width: 480px; margin: 24px auto; }
+.configuracoes { margin-top: 24px; }
+.configuracoes summary { cursor: pointer; font-weight: 700; }
 .conta-barra { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 20px; overflow-wrap: anywhere; }
 .conta-barra button { width: auto; margin: 0; }
 .botao-secundario { color: #255a3e; background: #fff; border: 1px solid #87a991; }

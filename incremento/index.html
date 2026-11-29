@@ -13,27 +13,37 @@
         <p id="mensagem-acesso" class="mensagem" role="status" aria-live="polite"></p>
       </form>
     </section>
+    <section id="cadastro-conta" class="bloco acesso" hidden>
+      <h2>Criar conta</h2><form id="formulario-conta">
+        <label for="nome-conta">Nome completo</label><input id="nome-conta" name="nome" maxlength="100" autocomplete="name" required>
+        <label for="nascimento-conta">Data de nascimento</label><input id="nascimento-conta" name="nascimento" type="date" required>
+        <label for="email-conta">E-mail</label><input id="email-conta" name="email" type="email" maxlength="254" autocomplete="email" required>
+        <label for="senha-conta">Senha</label><input id="senha-conta" name="senha" type="password" minlength="8" autocomplete="new-password" required>
+        <button type="submit">Cadastrar</button><button id="voltar-login" class="botao-secundario" type="button">Voltar para o login</button>
+        <p id="mensagem-conta" class="mensagem" role="status" aria-live="polite"></p>
+      </form>
+    </section>
     <div id="aplicacao" hidden>
       <div class="conta-barra"><span id="email-usuario"></span><button id="sair" class="botao-secundario" type="button">Sair</button></div>
       <p class="saldo">Saldo <strong id="saldo-atual" aria-live="polite">R$ 0,00</strong></p>
       <p class="ajuda">O saldo considera todas as receitas e apenas as despesas pagas, de acordo com os filtros.</p><p id="erro-dados" class="erro" role="status" hidden></p>
-      <section id="importacao" class="bloco"><h2>Importar lançamentos anteriores</h2><p class="ajuda">Copie os dados salvos neste navegador ou selecione um arquivo exportado da versão anterior. Os dados originais serão preservados.</p><button id="importar" type="button" hidden>Importar dados deste navegador</button><label for="arquivo-importacao">Arquivo de lançamentos (JSON)</label><input id="arquivo-importacao" type="file" accept="application/json,.json"><button id="importar-arquivo" class="botao-secundario" type="button">Importar arquivo</button><p id="mensagem-importacao" class="mensagem" role="status"></p></section>
+      <details class="bloco configuracoes"><summary>Configurações · Categorias</summary><form id="formulario-categoria"><label for="nova-categoria">Nova categoria</label><input id="nova-categoria" maxlength="40" required><button type="submit">Criar categoria</button><p id="mensagem-categoria" class="mensagem" role="status"></p></form><ul id="lista-categorias"></ul></details>
       <div class="colunas">
         <section class="bloco" aria-labelledby="titulo-cadastro">
-          <h2 id="titulo-cadastro">Cadastro</h2><button id="iniciar-voz" class="botao-voz" type="button">🎙️ Ditar lançamento</button>
+          <h2 id="titulo-cadastro">Cadastro</h2><button id="iniciar-voz" class="botao-voz" type="button">🎙️ Ditar lançamento</button><button id="instalar-voz" class="botao-secundario" type="button" hidden>Instalar reconhecimento de português</button>
           <p class="ajuda">Ex.: “comprei uma blusa por 50 reais” ou “recebi meu salário de 4000”. O navegador pode enviar o áudio a um serviço de reconhecimento. Revise os dados antes de cadastrar.</p><p id="mensagem-voz" class="mensagem" role="status" aria-live="polite"></p>
           <form id="formulario-lancamento">
             <label for="tipo">Tipo</label><select id="tipo" name="tipo"><option value="despesa">Despesa (saída)</option><option value="receita">Receita (entrada)</option></select>
             <label for="descricao">Descrição</label><input id="descricao" name="descricao" maxlength="80" placeholder="Ex.: mercado ou salário" required>
             <label for="valor">Valor em reais</label><input id="valor" name="valor" inputmode="decimal" placeholder="Ex.: 45,90" required>
             <label for="data">Data</label><input id="data" name="data" type="date" required>
-            <label id="label-categoria" for="categoria">Categoria</label><input id="categoria" name="categoria" maxlength="40" placeholder="Ex.: alimentação" required>
+            <label id="label-categoria" for="categoria">Categoria</label><select id="categoria" name="categoria" required><option value="">Selecione uma categoria</option></select><p class="ajuda">Crie categorias em Configurações.</p>
             <div id="grupo-situacao"><label for="situacao">Situação da despesa</label><select id="situacao" name="situacao"><option value="pendente">Pendente</option><option value="paga">Paga</option></select></div>
             <button id="cadastrar" type="submit">Cadastrar lançamento</button><p id="mensagem" class="mensagem" role="status" aria-live="polite"></p>
           </form>
         </section>
         <section class="bloco registros" aria-labelledby="titulo-lancamentos">
-          <h2 id="titulo-lancamentos">Lançamentos</h2><div class="filtros"><div><label for="filtro-mes">Mês</label><input id="filtro-mes" type="month"></div><div><label for="filtro-categoria">Categoria</label><input id="filtro-categoria" maxlength="40" placeholder="Todas"></div></div><button id="aplicar-filtros" class="botao-secundario" type="button">Aplicar filtros</button>
+          <h2 id="titulo-lancamentos">Lançamentos</h2><div class="filtros"><div><label for="filtro-mes">Mês</label><input id="filtro-mes" type="month"></div><div><label for="filtro-categoria">Categoria</label><select id="filtro-categoria"><option value="">Todas</option></select></div></div><button id="aplicar-filtros" class="botao-secundario" type="button">Aplicar filtros</button>
           <div class="grupo-lista"><div class="cabecalho-lista"><h3>Entrada</h3><p>Total <strong id="total-entradas">R$ 0,00</strong></p></div><p id="entrada-vazia" class="ajuda">Nenhuma entrada encontrada.</p><ul id="lista-entradas"></ul></div>
           <div class="grupo-lista"><div class="cabecalho-lista"><h3>Saída</h3><p>Total pago <strong id="total-saidas">R$ 0,00</strong></p></div><p id="saida-vazia" class="ajuda">Nenhuma saída encontrada.</p><ul id="lista-saidas"></ul></div>
           <button id="limpar-sessao" class="botao-limpar" type="button">Apagar todos os lançamentos</button><p id="mensagem-limpeza" class="mensagem" role="status"></p><button id="excluir-conta" class="botao-limpar" type="button">Excluir minha conta</button>

@@ -30,8 +30,8 @@
     return milhares > 0 && milhares < 1000 && resto >= 0 && resto < 1000 ? milhares * 1000 + resto : NaN;
   }
   function valorEmCentavos(texto) {
-    texto = limpar(texto).replace(/^r\$\s*/, '').replace(/[.!?]+$/, '').trim();
-    const separado = texto.match(/^(.*?)\s+(?:real|reais)(?:\s+e\s+(.+?)\s+centavos?)?$/);
+    texto = limpar(texto).replace(/^(?:r\$|brl)\s*/, '').replace(/[.!?]+$/, '').trim();
+    const separado = texto.match(/^(.*?)\s+(?:real|reais|brl)(?:\s+e\s+(.+?)\s+centavos?)?$/);
     if (separado) {
       if (!separado[2] && /^\d+[,.]\d{1,2}$/.test(separado[1])) return valorEmCentavos(separado[1]);
       const reais = inteiro(separado[1]);

@@ -41,6 +41,25 @@ paths:
       parameters: [{ $ref: '#/components/parameters/escrita' }]
       responses:
         '204': { description: Sessão encerrada }
+  /categorias:
+    get:
+      summary: Lista as categorias da conta
+      responses:
+        '200': { description: Lista de categorias }
+    post:
+      summary: Cria uma categoria para a conta
+      parameters: [{ $ref: '#/components/parameters/escrita' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nome]
+              properties: { nome: { type: string, maxLength: 40 } }
+      responses:
+        '201': { description: Categoria criada }
+        '409': { description: Categoria já existe }
   /conta:
     delete:
       summary: Exclui a conta, sessões e lançamentos
@@ -119,7 +138,7 @@ components:
           schema:
             type: object
             required: [email, senha]
-            properties: { email: { type: string, format: email }, senha: { type: string, minLength: 8, description: Máximo de 72 bytes UTF-8 } }
+            properties: { email: { type: string, format: email }, senha: { type: string, minLength: 8, description: Máximo de 72 bytes UTF-8 }, nome: { type: string, description: Obrigatório no cadastro }, nascimento: { type: string, format: date, description: Obrigatório no cadastro } }
   schemas:
     Lancamento:
       type: object

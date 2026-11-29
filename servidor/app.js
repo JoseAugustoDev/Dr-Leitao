@@ -47,10 +47,14 @@ function criarApp({ pool, secret, production = false, store }) {
   app.post('/api/cadastro', limiteLogin, async (req, res) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const senha = req.body?.senha;
+    const nome = typeof req.body?.nome === 'string' ? req.body.nome.trim() : '';
+    const nascimento = req.body?.nascimento;
+    const data = typeof nascimento === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(nascimento) ? new Date(`${nascimento}T00:00:00Z`) : new Date(NaN);
+    if (!nome || nome.length > 100 || !Number.isFinite(data.getTime()) || data.toISOString().slice(0, 10) !== nascimento || nascimento > new Date().toISOString().slice(0, 10)) return erro(res, 400, 'Informe nome e data de nascimento válidos.');
     if (!emailValido(email) || typeof senha !== 'string' || senha.length < 8 || Buffer.byteLength(senha, 'utf8') > 72) return erro(res, 400, 'Informe um e-mail válido e uma senha de pelo menos 8 caracteres e até 72 bytes.');
     const id = randomUUID();
     try {
-      await pool.query('INSERT INTO usuarios (id, email, senha_hash) VALUES ($1, $2, $3)', [id, email, await bcrypt.hash(senha, 12)]);
+      await pool.query('INSERT INTO usuarios (id, email, senha_hash, nome, nascimento) VALUES ($1, $2, $3, $4, $5)', [id, email, await bcrypt.hash(senha, 12), nome, nascimento]);
       await iniciarSessao(req, id);
       res.status(201).json({ email });
     } catch (e) {
@@ -77,6 +81,18 @@ function criarApp({ pool, secret, production = false, store }) {
     if (err) return next(err);
     res.clearCookie('connect.sid'); res.status(204).end();
   }));
+  app.get('/api/categorias', autenticado, async (req, res) => {
+    const resultado = await pool.query('SELECT id, nome FROM categorias WHERE usuario_id = $1 ORDER BY nome', [req.session.usuarioId]);
+    res.json(resultado.rows);
+  });
+  app.post('/api/categorias', autenticado, async (req, res) => {
+    const nome = typeof req.body?.nome === 'string' ? req.body.nome.trim() : '';
+    if (!nome || nome.length > 40) return erro(res, 400, 'Informe uma categoria de até 40 caracteres.');
+    try {
+      const resultado = await pool.query('INSERT INTO categorias (id, usuario_id, nome) VALUES ($1, $2, $3) RETURNING id, nome', [randomUUID(), req.session.usuarioId, nome]);
+      res.status(201).json(resultado.rows[0]);
+    } catch (e) { if (e.code === '23505') return erro(res, 409, 'Esta categoria já existe.'); throw e; }
+  });
   app.delete('/api/conta', autenticado, async (req, res) => {
     const usuarioId = req.session.usuarioId;
     const usuario = await pool.query('SELECT senha_hash FROM usuarios WHERE id = $1', [usuarioId]);
@@ -108,6 +124,10 @@ function criarApp({ pool, secret, production = false, store }) {
   app.post('/api/lancamentos', autenticado, async (req, res) => {
     let item;
     try { item = validar(req.body); } catch (e) { return erro(res, 400, e.message); }
+    if (item.categoria) {
+      const categoria = await pool.query('SELECT id FROM categorias WHERE usuario_id = $1 AND nome = $2', [req.session.usuarioId, item.categoria]);
+      if (!categoria.rowCount) return erro(res, 400, 'Selecione uma categoria cadastrada nas configurações.');
+    }
     const resultado = await inserir(pool, req.session.usuarioId, item);
     res.status(201).json({ id: resultado.rows[0].id, ...item });
   });

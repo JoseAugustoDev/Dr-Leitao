@@ -13,6 +13,7 @@ test('voz preenche formulário em pt-BR e só salva após confirmação', async 
     chamadas.push({ url, opcoes });
     let dados = {};
     if (url === '/api/sessao') dados = { email: 'teste@example.com' };
+    if (url === '/api/categorias') dados = [{ nome: 'Roupas' }];
     if (url.startsWith('/api/lancamentos?')) dados = { lancamentos: [], resumo: { entradas: 0, saidas: 0, saldo: 0 } };
     return { ok: true, status: 200, json: async () => dados };
   };
@@ -24,14 +25,15 @@ test('voz preenche formulário em pt-BR e só salva após confirmação', async 
   await new Promise((resolve) => setImmediate(resolve));
   window.document.getElementById('iniciar-voz').click();
   assert.equal(reconhecimento.lang, 'pt-BR');
-  reconhecimento.onresult({ results: [[{ transcript: 'comprei uma blusa por 50 reais' }]] });
+  reconhecimento.onresult({ results: [[{ transcript: 'Comprei uma blusa por 100 BRL.' }]] });
   const campo = (id) => window.document.getElementById(id).value;
   assert.equal(campo('tipo'), 'despesa'); assert.equal(campo('descricao'), 'uma blusa');
-  assert.equal(campo('valor'), '50,00'); assert.equal(campo('categoria'), 'Outros'); assert.equal(campo('situacao'), 'paga');
+  assert.equal(campo('valor'), '100,00'); assert.equal(campo('categoria'), ''); assert.equal(campo('situacao'), 'paga');
+  window.document.getElementById('categoria').value = 'Roupas';
   assert.equal(chamadas.filter((c) => c.opcoes.method === 'POST').length, 0);
   window.document.getElementById('formulario-lancamento').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   await new Promise((resolve) => setImmediate(resolve));
   const envio = chamadas.find((c) => c.url === '/api/lancamentos' && c.opcoes.method === 'POST');
-  assert.equal(JSON.parse(envio.opcoes.body).valor, '50,00');
+  assert.equal(JSON.parse(envio.opcoes.body).valor, '100,00');
   dom.window.close();
 });

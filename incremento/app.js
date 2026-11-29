@@ -1,7 +1,6 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const CHAVE = 'dr-leitao-lancamentos-v1';
   const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const formulario = $('formulario-lancamento');
   const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -22,21 +21,28 @@
   }
   function resetarFormulario() { formulario.reset(); $('data').value = hoje(); atualizarCampos(); }
   function mostrarAcesso() {
-    $('aplicacao').hidden = true; $('acesso').hidden = false; $('email-usuario').textContent = '';
+    $('aplicacao').hidden = true; $('acesso').hidden = false; $('cadastro-conta').hidden = true; $('email-usuario').textContent = '';
     $('formulario-acesso').reset(); $('lista-entradas').replaceChildren(); $('lista-saidas').replaceChildren();
-    $('filtro-mes').value = ''; $('filtro-categoria').value = ''; $('importar').hidden = true; $('arquivo-importacao').value = '';
+    $('filtro-mes').value = ''; $('filtro-categoria').value = '';
     $('saldo-atual').textContent = $('total-entradas').textContent = $('total-saidas').textContent = 'R$ 0,00';
-    for (const id of ['mensagem', 'mensagem-voz', 'mensagem-limpeza', 'mensagem-importacao']) mensagem(id, '');
+    for (const id of ['mensagem', 'mensagem-voz', 'mensagem-limpeza', 'mensagem-categoria']) mensagem(id, '');
     $('erro-dados').textContent = ''; $('erro-dados').hidden = true;
     resetarFormulario();
   }
-  function verificarDadosLocais() {
-    try { const dados = JSON.parse(localStorage.getItem(CHAVE) || '[]'); $('importar').hidden = !Array.isArray(dados) || dados.length === 0; }
-    catch { $('importar').hidden = true; mensagem('mensagem-importacao', 'Os dados locais não puderam ser lidos. Eles continuam preservados.', true); }
+  async function carregarCategorias() {
+    const categorias = await api('/categorias');
+    for (const [id, titulo] of [['categoria', 'Selecione uma categoria'], ['filtro-categoria', 'Todas']]) {
+      const select = $(id); const anterior = select.value; select.replaceChildren(new Option(titulo, ''));
+      for (const categoria of categorias) select.add(new Option(categoria.nome, categoria.nome));
+      select.value = anterior;
+    }
+    $('lista-categorias').replaceChildren();
+    for (const categoria of categorias) { const item = document.createElement('li'); item.textContent = categoria.nome; $('lista-categorias').append(item); }
   }
   async function mostrarAplicacao(usuario) {
-    $('acesso').hidden = true; $('aplicacao').hidden = false; $('email-usuario').textContent = usuario.email;
-    mensagem('mensagem-acesso', ''); verificarDadosLocais(); resetarFormulario(); await atualizarTela();
+    $('acesso').hidden = true; $('cadastro-conta').hidden = true; $('aplicacao').hidden = false; $('email-usuario').textContent = usuario.email;
+    mensagem('mensagem-acesso', ''); resetarFormulario();
+    try { await carregarCategorias(); await atualizarTela(); } catch (e) { $('erro-dados').textContent = e.message; $('erro-dados').hidden = false; }
   }
   async function autenticar(cadastro) {
     if (!$('formulario-acesso').reportValidity()) return;
@@ -46,7 +52,18 @@
     } catch (e) { mensagem('mensagem-acesso', e.message, true); }
   }
   $('formulario-acesso').addEventListener('submit', (e) => { e.preventDefault(); autenticar(false); });
-  $('criar-conta').addEventListener('click', () => autenticar(true));
+  $('criar-conta').addEventListener('click', () => { $('acesso').hidden = true; $('cadastro-conta').hidden = false; $('nascimento-conta').max = hoje(); });
+  $('voltar-login').addEventListener('click', mostrarAcesso);
+  $('formulario-conta').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { const dados = Object.fromEntries(new FormData(e.target)); const usuario = await api('/cadastro', { method: 'POST', body: JSON.stringify(dados) }); e.target.reset(); await mostrarAplicacao(usuario); }
+    catch (erro) { mensagem('mensagem-conta', erro.message, true); }
+  });
+  $('formulario-categoria').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    try { await api('/categorias', { method: 'POST', body: JSON.stringify({ nome: $('nova-categoria').value }) }); e.target.reset(); await carregarCategorias(); mensagem('mensagem-categoria', 'Categoria criada.'); }
+    catch (erro) { mensagem('mensagem-categoria', erro.message, true); }
+  });
   $('sair').addEventListener('click', async () => {
     try { await api('/logout', { method: 'POST' }); mostrarAcesso(); } catch (e) { mensagem('mensagem-limpeza', e.message, true); }
   });
@@ -98,45 +115,46 @@
     try { await api('/conta', { method: 'DELETE', body: JSON.stringify({ senha }) }); mostrarAcesso(); mensagem('mensagem-acesso', 'Conta e lançamentos excluídos.'); }
     catch (e) { mensagem('mensagem-limpeza', e.message, true); }
   });
-  $('importar').addEventListener('click', async () => {
-    if (!confirm('Importar os lançamentos deste navegador para sua conta?')) return;
-    try {
-      const lancamentos = JSON.parse(localStorage.getItem(CHAVE));
-      const resultado = await api('/importacao', { method: 'POST', body: JSON.stringify({ lancamentos }) });
-      mensagem('mensagem-importacao', `${resultado.importados} lançamento(s) importado(s); ${resultado.ignorados} já existiam.`); await atualizarTela();
-    } catch (e) { mensagem('mensagem-importacao', `Não foi possível importar: ${e.message}`, true); }
-  });
-  $('importar-arquivo').addEventListener('click', async () => {
-    const arquivo = $('arquivo-importacao').files[0];
-    if (!arquivo) { mensagem('mensagem-importacao', 'Selecione um arquivo JSON.', true); return; }
-    if (arquivo.size > 256 * 1024) { mensagem('mensagem-importacao', 'O arquivo deve ter no máximo 256 KB.', true); return; }
-    if (!confirm('Importar os lançamentos deste arquivo para sua conta?')) return;
-    try {
-      const lancamentos = JSON.parse(await arquivo.text());
-      const resultado = await api('/importacao', { method: 'POST', body: JSON.stringify({ lancamentos }) });
-      mensagem('mensagem-importacao', `${resultado.importados} lançamento(s) importado(s); ${resultado.ignorados} já existiam.`); await atualizarTela();
-    } catch (e) { mensagem('mensagem-importacao', `Não foi possível importar: ${e.message}`, true); }
-  });
   const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
-  $('iniciar-voz').addEventListener('click', () => {
+  let usarVozLocal = false;
+  async function iniciarVoz(local = false) {
     if (!Reconhecimento) { mensagem('mensagem-voz', 'Reconhecimento indisponível neste navegador. Use o Chrome ou cadastre manualmente.', true); return; }
     const reconhecimento = new Reconhecimento(); reconhecimento.lang = 'pt-BR'; reconhecimento.continuous = false; reconhecimento.interimResults = false;
+    if (local) reconhecimento.processLocally = true;
     $('iniciar-voz').disabled = true; mensagem('mensagem-voz', 'Ouvindo... Fale seu lançamento.');
     reconhecimento.onresult = (evento) => {
       const transcricao = evento.results[0][0].transcript;
       try {
         const item = VozLancamento.interpretar(transcricao);
         $('tipo').value = item.tipo; $('descricao').value = item.descricao; $('valor').value = (item.centavos / 100).toFixed(2).replace('.', ',');
-        $('data').value = hoje(); $('categoria').value = item.tipo === 'despesa' ? 'Outros' : ''; $('situacao').value = 'paga'; atualizarCampos();
+        $('data').value = hoje(); $('categoria').value = ''; $('situacao').value = 'paga'; atualizarCampos();
         mensagem('mensagem-voz', `Ouvi: “${transcricao}”. Confira e corrija os dados antes de cadastrar.`);
       } catch (e) { mensagem('mensagem-voz', `Ouvi: “${transcricao}”. ${e.message}`, true); }
     };
-    reconhecimento.onerror = (evento) => {
-      const explicacoes = { 'not-allowed': 'Permita o acesso ao microfone para usar a voz.', 'service-not-allowed': 'O serviço de reconhecimento não está disponível.', 'no-speech': 'Nenhuma fala foi detectada. Tente novamente.', 'audio-capture': 'Não foi possível acessar o microfone.', network: 'O reconhecimento precisa de conexão com a internet.' };
+    reconhecimento.onerror = async (evento) => {
+      if (evento.error === 'network' && !local && typeof Reconhecimento.available === 'function') {
+        try {
+          const estado = await Reconhecimento.available({ langs: ['pt-BR'], processLocally: true });
+          if (estado === 'available') { usarVozLocal = true; iniciarVoz(true); return; }
+          if (estado === 'downloadable' && typeof Reconhecimento.install === 'function') { $('instalar-voz').hidden = false; mensagem('mensagem-voz', 'O serviço de voz está indisponível. Instale o reconhecimento em português para tentar no dispositivo.', true); return; }
+        } catch { /* browser does not support local recognition */ }
+      }
+      const explicacoes = { 'not-allowed': 'Permita o acesso ao microfone para usar a voz.', 'service-not-allowed': 'O serviço de reconhecimento não está disponível.', 'no-speech': 'Nenhuma fala foi detectada. Tente novamente.', 'audio-capture': 'Não foi possível acessar o microfone.', network: 'O serviço de voz deste navegador não respondeu. No Brave, tente o Google Chrome atualizado.' };
       mensagem('mensagem-voz', explicacoes[evento.error] || 'Não foi possível reconhecer a fala. Tente novamente.', true);
     };
     reconhecimento.onend = () => { $('iniciar-voz').disabled = false; };
     try { reconhecimento.start(); } catch { $('iniciar-voz').disabled = false; mensagem('mensagem-voz', 'Não foi possível iniciar o reconhecimento.', true); }
+  }
+  $('iniciar-voz').addEventListener('click', () => iniciarVoz(usarVozLocal));
+  $('instalar-voz').addEventListener('click', async () => {
+    try {
+      $('instalar-voz').disabled = true; mensagem('mensagem-voz', 'Instalando reconhecimento de português...');
+      const instalado = await Reconhecimento.install({ langs: ['pt-BR'], processLocally: true });
+      if (!instalado) throw new Error('Não foi possível instalar o reconhecimento no dispositivo.');
+      $('instalar-voz').hidden = true; mensagem('mensagem-voz', 'Instalado. Clique em ditar lançamento para usar.');
+      usarVozLocal = true;
+    } catch (e) { mensagem('mensagem-voz', e.message || 'Não foi possível instalar o reconhecimento.', true); }
+    finally { $('instalar-voz').disabled = false; }
   });
   resetarFormulario();
   api('/sessao').then(mostrarAplicacao).catch((e) => { mostrarAcesso(); if (e.status !== 401) mensagem('mensagem-acesso', 'Não foi possível conectar ao servidor. Tente novamente.', true); });

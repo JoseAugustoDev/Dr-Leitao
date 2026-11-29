@@ -17,7 +17,7 @@ test('contas, lançamentos, filtros, importação e exclusão mantêm isolamento
     const db = new PGlite();
     const query = (sql, params, callback) => {
       if (typeof params === 'function') { callback = params; params = []; }
-      const promise = (sql.includes('CREATE TABLE IF NOT EXISTS usuarios') ? db.exec(sql).then((results) => results.at(-1)) : db.query(sql, params || []))
+      const promise = ((sql.includes('CREATE TABLE IF NOT EXISTS usuarios') || sql.includes('ALTER TABLE usuarios')) ? db.exec(sql).then((results) => results.at(-1)) : db.query(sql, params || []))
         .then((result) => ({ ...result, rowCount: /^\s*SELECT\b/i.test(sql) ? result.rows.length : (result.affectedRows ?? result.rows.length) }));
       if (callback) { promise.then((result) => callback(null, result), callback); return; }
       return promise;
@@ -29,9 +29,10 @@ test('contas, lançamentos, filtros, importação e exclusão mantêm isolamento
   const app = criarApp({ pool, secret: 'segredo-de-teste-com-mais-de-32-caracteres' });
   const primeiro = request.agent(app); const segundo = request.agent(app); const primeiraOutraSessao = request.agent(app);
   const enviar = (agente, metodo, url) => agente[metodo](url).set('X-Requested-With', 'DrLeitao');
-  const criar = (agente, email) => enviar(agente, 'post', '/api/cadastro').send({ email, senha: 'senha12345' });
+  const criar = (agente, email) => enviar(agente, 'post', '/api/cadastro').send({ email, senha: 'senha12345', nome: 'Pessoa Teste', nascimento: '2000-01-01' });
   assert.equal((await primeiro.get('/api/lancamentos')).status, 401);
   assert.equal((await primeiro.post('/api/cadastro').send({})).status, 403);
+  assert.equal((await enviar(request.agent(app), 'post', '/api/cadastro').send({ email: 'novo@example.com', senha: 'senha12345', nome: 'Teste', nascimento: '2026-02-30' })).status, 400);
   assert.equal((await criar(primeiro, 'primeiro@example.com')).status, 201);
   assert.equal((await criar(segundo, 'segundo@example.com')).status, 201);
   assert.equal((await criar(request.agent(app), 'primeiro@example.com')).status, 409);
@@ -39,6 +40,11 @@ test('contas, lançamentos, filtros, importação e exclusão mantêm isolamento
   const receita = { tipo: 'receita', descricao: 'Salário', valor: '4000', data: '2026-11-01', categoria: '' };
   const despesa = { tipo: 'despesa', descricao: 'Blusa', valor: '50', data: '2026-11-02', categoria: 'Roupas', situacao: 'paga' };
   const pendente = { ...despesa, descricao: 'Conta', valor: '10', situacao: 'pendente', categoria: 'Casa' };
+  assert.equal((await enviar(primeiro, 'post', '/api/categorias').send({ nome: 'Roupas' })).status, 201);
+  assert.equal((await enviar(primeiro, 'post', '/api/categorias').send({ nome: 'Casa' })).status, 201);
+  assert.equal((await enviar(primeiro, 'post', '/api/categorias').send({ nome: 'Casa' })).status, 409);
+  assert.equal((await segundo.get('/api/categorias')).body.length, 0);
+  assert.equal((await enviar(segundo, 'post', '/api/lancamentos').send(despesa)).status, 400);
   assert.equal((await enviar(primeiro, 'post', '/api/lancamentos').send(receita)).status, 201);
   assert.equal((await enviar(primeiro, 'post', '/api/lancamentos').send(despesa)).status, 201);
   assert.equal((await enviar(primeiro, 'post', '/api/lancamentos').send(pendente)).status, 201);
