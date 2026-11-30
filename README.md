@@ -53,7 +53,7 @@ Use o Chrome, permita o microfone e tenha conexão com a internet. Clique em **D
 - “Paguei conta de luz por 50 reais e 90 centavos”;
 - “Recebi meu salário de quatro mil reais”.
 
-A interpretação aceita os verbos `comprei`, `gastei`, `paguei`, `recebi` e `ganhei`, seguidos de uma descrição e de `por` ou `de` e do valor. O reconhecimento é configurado para `pt-BR`; essa configuração não garante rejeição perfeita de outros idiomas. Despesas ditadas sugerem a data atual e a situação **paga**; selecione uma categoria cadastrada. Revise e corrija os campos antes de clicar em cadastrar.
+A interpretação aceita variações como “gastei 50 reais no mercado”, “recebi dividendo de 45000” e “vendi meu carro por 60000”. Frases com mais de um valor precisam ser separadas em lançamentos individuais. O reconhecimento é configurado para `pt-BR`; essa configuração não garante rejeição perfeita de outros idiomas. Despesas ditadas sugerem a data atual e a situação **paga**; selecione uma categoria cadastrada. Revise e corrija os campos antes de clicar em cadastrar.
 
 O suporte à Web Speech API depende do navegador, do dispositivo e do serviço de reconhecimento, que pode receber o áudio. Caso não esteja disponível, use o cadastro manual. O navegador exige contexto seguro: HTTPS ou localhost.
 

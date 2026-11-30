@@ -31,6 +31,7 @@
   }
   function valorEmCentavos(texto) {
     texto = limpar(texto).replace(/^(?:r\$|brl)\s*/, '').replace(/[.!?]+$/, '').trim();
+    texto = texto.replace(/^(\d{1,3}(?:\.\d{3})+)(,\d{1,2})?$/, (_, inteiro, decimal = '') => inteiro.replace(/\./g, '') + decimal);
     const separado = texto.match(/^(.*?)\s+(?:real|reais|brl)(?:\s+e\s+(.+?)\s+centavos?)?$/);
     if (separado) {
       if (!separado[2] && /^\d+[,.]\d{1,2}$/.test(separado[1])) return valorEmCentavos(separado[1]);
@@ -46,15 +47,33 @@
   }
   function interpretar(frase) {
     if (typeof frase !== 'string') throw new Error('Não foi possível entender o comando.');
-    const comando = frase.trim().match(/^(comprei|gastei|paguei|recebi|ganhei)\s+(.+)$/i);
-    if (!comando) throw new Error('Use, por exemplo: comprei uma blusa por 50 reais.');
-    const partes = comando[2].match(/^(.+?)\s+no valor de\s+(.+)$/i) || comando[2].match(/^(.+)\s+(?:por|de)\s+(.+)$/i);
-    if (!partes) throw new Error('Informe uma descrição e um valor, por exemplo: recebi salário de 4000.');
-    const centavos = valorEmCentavos(partes[2]);
+    const texto = limpar(frase);
+    if (/\b(?:usd|dolares|dolar|euros|euro)\b|\b(?:nao|nunca)\s+(?:comprei|gastei|paguei|recebi|ganhei|vendi)\b|(?:^|\s)-\s*\d/.test(texto)) throw new Error('Não foi possível identificar uma movimentação válida em reais.');
+    const tipos = [...texto.matchAll(/\b(comprei|gastei|paguei|pago|despesa|gasto|compra|recebi|ganhei|vendi|receita|entrou|recebimento)\b/g)];
+    const despesas = new Set(['comprei', 'gastei', 'paguei', 'pago', 'despesa', 'gasto', 'compra']);
+    if (!tipos.length) throw new Error('Diga se recebeu ou gastou e informe o valor.');
+    if (tipos.some((item) => despesas.has(item[0]) !== despesas.has(tipos[0][0]))) throw new Error('A frase contém mais de um tipo de movimentação.');
+    const numeros = 'zero|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze|treze|catorze|quatorze|quinze|dezesseis|dezassete|dezessete|dezoito|dezenove|vinte|trinta|quarenta|cinquenta|sessenta|setenta|oitenta|noventa|cem|cento|duzentos|duzentas|trezentos|trezentas|quatrocentos|quatrocentas|quinhentos|quinhentas|seiscentos|seiscentas|setecentos|setecentas|oitocentos|oitocentas|novecentos|novecentas|mil';
+    const extenso = `(?:${numeros})(?:\\s+(?:e\\s+)?(?:${numeros}))*`;
+    const numero = `(?:\\d+(?:[.,]\\d+)*(?:\\s+mil)?|${extenso})`;
+    const regex = new RegExp(`(?:r\\$\\s*|\\bbrl\\s+)?\\b${numero}\\b(?:\\s+(?:real|reais|brl)(?:\\s+e\\s+${numero}\\s+centavos?)?)?`, 'g');
+    const valores = [...texto.matchAll(regex)].filter((item) => {
+      if (!/^(um|uma)$/.test(item[0])) return true;
+      return !/^\s+[a-z]/.test(texto.slice(item.index + item[0].length));
+    });
+    if (valores.length !== 1) throw new Error('Informe apenas um valor para o lançamento.');
+    const valor = valores[0];
+    const centavos = valorEmCentavos(valor[0]);
     if (!Number.isSafeInteger(centavos) || centavos <= 0 || centavos > 100000000000) throw new Error('Não foi possível identificar um valor válido.');
-    const descricao = partes[1].trim();
+    let descricao = frase.slice(0, valor.index) + ' ' + frase.slice(valor.index + valor[0].length);
+    descricao = descricao.replace(/\b(?:comprei|gastei|paguei|pago|despesa|gasto|compra|recebi|ganhei|vendi|receita|entrou|recebimento)\b/gi, ' ')
+      .replace(/[\s,.!?]+$/g, '')
+      .replace(/\b(?:no|o)\s+valore?\s+de\b/gi, ' ').replace(/^[\s,.!?]*(?:(?:eu|hoje|ontem)\s+)+/i, '')
+      .replace(/(?:\s+|^)(?:por|de|no|na|com|em|do|da|referente a)\s*$/i, '')
+      .replace(/^\s*(?:por|de|no|na|com|em|do|da|referente a)\s+/i, '')
+      .replace(/\s+/g, ' ').replace(/^[\s,.!?]+|[\s,.!?]+$/g, '');
     if (!descricao || descricao.length > 80) throw new Error('Não foi possível identificar a descrição.');
-    return { tipo: /^(recebi|ganhei)$/i.test(comando[1]) ? 'receita' : 'despesa', descricao, centavos };
+    return { tipo: despesas.has(tipos[0][0]) ? 'despesa' : 'receita', descricao, centavos };
   }
   const api = { interpretar, valorEmCentavos };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
