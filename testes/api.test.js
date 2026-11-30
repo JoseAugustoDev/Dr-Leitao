@@ -11,8 +11,6 @@ test('contas, lançamentos, filtros, importação e exclusão mantêm isolamento
   let pool;
   if (real) {
     pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
-    await migrate(pool);
-    await pool.query('TRUNCATE sessoes, lancamentos, usuarios');
   } else {
     const db = new PGlite();
     const query = (sql, params, callback) => {
@@ -23,9 +21,10 @@ test('contas, lançamentos, filtros, importação e exclusão mantêm isolamento
       return promise;
     };
     pool = { query, connect: async () => ({ query, release() {} }), end: () => db.close() };
-    await migrate(pool);
   }
   t.after(() => pool.end());
+  await migrate(pool);
+  await pool.query('TRUNCATE sessoes, lancamentos, categorias, usuarios');
   const app = criarApp({ pool, secret: 'segredo-de-teste-com-mais-de-32-caracteres' });
   const primeiro = request.agent(app); const segundo = request.agent(app); const primeiraOutraSessao = request.agent(app);
   const enviar = (agente, metodo, url) => agente[metodo](url).set('X-Requested-With', 'DrLeitao');
