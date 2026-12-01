@@ -10,9 +10,9 @@ const schema = {
   additionalProperties: false,
 };
 
-function criarInterpretador({ chave, modelo = 'gemini-2.5-flash-lite', requisicao = fetch }) {
+function criarInterpretador({ chave, modelo = 'gemini-3.5-flash-lite', requisicao = fetch }) {
   return async (texto) => {
-    if (!chave) throw new Error('indisponivel');
+    if (!chave) { console.error('Gemini: chave não configurada.'); throw new Error('indisponivel'); }
     let resposta;
     try {
       resposta = await requisicao(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
@@ -25,9 +25,12 @@ function criarInterpretador({ chave, modelo = 'gemini-2.5-flash-lite', requisica
           generationConfig: { responseMimeType: 'application/json', responseJsonSchema: schema, temperature: 0 },
         }),
       });
-    } catch { throw new Error('indisponivel'); }
-    if (resposta.status === 429) throw new Error('limite');
-    if (!resposta.ok) throw new Error('indisponivel');
+    } catch { console.error('Gemini: falha de comunicação ou tempo esgotado.'); throw new Error('indisponivel'); }
+    if (!resposta.ok) {
+      console.error(`Gemini: resposta HTTP ${Number(resposta.status) || 0}.`);
+      if (resposta.status === 429) throw new Error('limite');
+      throw new Error('indisponivel');
+    }
     let resultado;
     try {
       const dados = await resposta.json();

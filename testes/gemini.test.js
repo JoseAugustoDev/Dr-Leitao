@@ -8,6 +8,7 @@ test('envia apenas a frase ao Gemini e valida o lançamento retornado', async ()
   const interpretar = criarInterpretador({ chave: 'chave-teste', requisicao: async (url, opcoes) => { chamada = { url, opcoes }; return resultado({ compreendido: true, tipo: 'receita', descricao: ' Loteria ', centavos: 100000000 }); } });
   assert.deepEqual(await interpretar('Ganhei um milhão na loteria'), { tipo: 'receita', descricao: 'Loteria', centavos: 100000000 });
   assert.equal(chamada.opcoes.headers['x-goog-api-key'], 'chave-teste');
+  assert.match(chamada.url, /models\/gemini-3\.5-flash-lite:generateContent$/);
   assert.equal(JSON.parse(chamada.opcoes.body).contents[0].parts[0].text, 'Ganhei um milhão na loteria');
   assert.ok(!chamada.url.includes('chave-teste'));
 });
@@ -18,5 +19,6 @@ test('rejeita saída ambígua, inválida e limite da API', async () => {
     await assert.rejects(interpretar('teste'));
   }
   await assert.rejects(criarInterpretador({ chave: 'x', requisicao: async () => ({ ok: false, status: 429 }) })('teste'), /limite/);
+  await assert.rejects(criarInterpretador({ chave: 'x', requisicao: async () => ({ ok: false, status: 404 }) })('teste'), /indisponivel/);
   await assert.rejects(criarInterpretador({})('teste'), /indisponivel/);
 });
