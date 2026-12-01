@@ -57,6 +57,8 @@ A interpretação aceita variações como “gastei 50 reais no mercado”, “r
 
 O suporte à Web Speech API depende do navegador, do dispositivo e do serviço de reconhecimento, que pode receber o áudio. Caso não esteja disponível, use o cadastro manual. O navegador exige contexto seguro: HTTPS ou localhost.
 
+A transcrição é enviada ao Gemini pelo servidor, usando `GEMINI_API_KEY`. A transcrição pode ser usada pelo Google para melhorar seus produtos no plano gratuito; use dados fictícios na demonstração. O sistema valida a resposta, rejeita frases ambíguas e nunca salva automaticamente. Em caso de limite, erro ou chave ausente, preencha o cadastro manualmente.
+
 ## Publicação gratuita: Render + Neon
 
 1. Envie as alterações deste repositório para o GitHub e verifique o workflow **Testar e validar imagem**.

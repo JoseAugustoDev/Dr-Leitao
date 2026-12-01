@@ -17,6 +17,7 @@ services:
     environment:
       DATABASE_URL: postgres://drleitao:desenvolvimento@db:5432/drleitao
       SESSION_SECRET: segredo-local-substitua-em-producao
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       NODE_ENV: development
       PORT: 3000
     ports:

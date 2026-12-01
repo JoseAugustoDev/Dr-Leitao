@@ -25,14 +25,23 @@ test('contas, lançamentos, filtros, importação e exclusão mantêm isolamento
   t.after(() => pool.end());
   await migrate(pool);
   await pool.query('TRUNCATE sessoes, lancamentos, categorias, usuarios');
-  const app = criarApp({ pool, secret: 'segredo-de-teste-com-mais-de-32-caracteres' });
+  const app = criarApp({ pool, secret: 'segredo-de-teste-com-mais-de-32-caracteres', interpretarVoz: async (texto) => {
+    if (texto === 'ambíguo') throw new Error('ambiguo');
+    if (texto === 'limite') throw new Error('limite');
+    return { tipo: 'receita', descricao: 'dividendo', centavos: 4500000 };
+  } });
   const primeiro = request.agent(app); const segundo = request.agent(app); const primeiraOutraSessao = request.agent(app);
   const enviar = (agente, metodo, url) => agente[metodo](url).set('X-Requested-With', 'DrLeitao');
   const criar = (agente, email) => enviar(agente, 'post', '/api/cadastro').send({ email, senha: 'senha12345', nome: 'Pessoa Teste', nascimento: '2000-01-01' });
   assert.equal((await primeiro.get('/api/lancamentos')).status, 401);
+  assert.equal((await enviar(primeiro, 'post', '/api/interpretar-voz').send({ texto: 'teste' })).status, 401);
   assert.equal((await primeiro.post('/api/cadastro').send({})).status, 403);
   assert.equal((await enviar(request.agent(app), 'post', '/api/cadastro').send({ email: 'novo@example.com', senha: 'senha12345', nome: 'Teste', nascimento: '2026-02-30' })).status, 400);
   assert.equal((await criar(primeiro, 'primeiro@example.com')).status, 201);
+  assert.equal((await enviar(primeiro, 'post', '/api/interpretar-voz').send({ texto: '' })).status, 400);
+  assert.equal((await enviar(primeiro, 'post', '/api/interpretar-voz').send({ texto: 'ambíguo' })).status, 422);
+  assert.equal((await enviar(primeiro, 'post', '/api/interpretar-voz').send({ texto: 'limite' })).status, 429);
+  assert.deepEqual((await enviar(primeiro, 'post', '/api/interpretar-voz').send({ texto: 'recebi dividendo' })).body, { tipo: 'receita', descricao: 'dividendo', centavos: 4500000 });
   assert.equal((await criar(segundo, 'segundo@example.com')).status, 201);
   assert.equal((await criar(request.agent(app), 'primeiro@example.com')).status, 409);
   assert.equal((await enviar(primeiraOutraSessao, 'post', '/api/login').send({ email: 'primeiro@example.com', senha: 'senha12345' })).status, 200);

@@ -3,6 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const moeda = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
   const formulario = $('formulario-lancamento');
+  let versaoSessao = 0;
   const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
   function mensagem(id, texto, erro = false) { $(id).textContent = texto; $(id).classList.toggle('erro', erro); }
   async function api(url, opcoes = {}) {
@@ -21,6 +22,7 @@
   }
   function resetarFormulario() { formulario.reset(); $('data').value = hoje(); atualizarCampos(); }
   function mostrarAcesso() {
+    versaoSessao++;
     $('aplicacao').hidden = true; $('acesso').hidden = false; $('cadastro-conta').hidden = true; $('email-usuario').textContent = '';
     $('formulario-acesso').reset(); $('lista-entradas').replaceChildren(); $('lista-saidas').replaceChildren();
     $('filtro-mes').value = ''; $('filtro-categoria').value = '';
@@ -40,6 +42,7 @@
     for (const categoria of categorias) { const item = document.createElement('li'); item.textContent = categoria.nome; $('lista-categorias').append(item); }
   }
   async function mostrarAplicacao(usuario) {
+    versaoSessao++;
     $('acesso').hidden = true; $('cadastro-conta').hidden = true; $('aplicacao').hidden = false; $('email-usuario').textContent = usuario.email;
     mensagem('mensagem-acesso', ''); resetarFormulario();
     try { await carregarCategorias(); await atualizarTela(); } catch (e) { $('erro-dados').textContent = e.message; $('erro-dados').hidden = false; }
@@ -117,21 +120,30 @@
   });
   const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
   let usarVozLocal = false;
+  let interpretando = false;
   async function iniciarVoz(local = false) {
     if (!Reconhecimento) { mensagem('mensagem-voz', 'Reconhecimento indisponível neste navegador. Use o Chrome ou cadastre manualmente.', true); return; }
+    const sessaoReconhecimento = versaoSessao;
     const reconhecimento = new Reconhecimento(); reconhecimento.lang = 'pt-BR'; reconhecimento.continuous = false; reconhecimento.interimResults = false;
     if (local) reconhecimento.processLocally = true;
     $('iniciar-voz').disabled = true; mensagem('mensagem-voz', 'Ouvindo... Fale seu lançamento.');
-    reconhecimento.onresult = (evento) => {
+    reconhecimento.onresult = async (evento) => {
+      if (interpretando || $('aplicacao').hidden || sessaoReconhecimento !== versaoSessao) return;
+      interpretando = true;
+      const sessaoAtual = versaoSessao;
       const transcricao = evento.results[0][0].transcript;
+      mensagem('mensagem-voz', 'Interpretando a frase...');
       try {
-        const item = VozLancamento.interpretar(transcricao);
+        const item = await api('/interpretar-voz', { method: 'POST', body: JSON.stringify({ texto: transcricao }) });
+        if (sessaoAtual !== versaoSessao) return;
         $('tipo').value = item.tipo; $('descricao').value = item.descricao; $('valor').value = (item.centavos / 100).toFixed(2).replace('.', ',');
         $('data').value = hoje(); $('categoria').value = ''; $('situacao').value = 'paga'; atualizarCampos();
         mensagem('mensagem-voz', `Ouvi: “${transcricao}”. Confira e corrija os dados antes de cadastrar.`);
-      } catch (e) { mensagem('mensagem-voz', `Ouvi: “${transcricao}”. ${e.message}`, true); }
+      } catch (e) { if (sessaoAtual === versaoSessao) mensagem('mensagem-voz', `Ouvi: “${transcricao}”. ${e.message}`, true); }
+      finally { interpretando = false; $('iniciar-voz').disabled = false; }
     };
     reconhecimento.onerror = async (evento) => {
+      if (sessaoReconhecimento !== versaoSessao) return;
       if (evento.error === 'network' && !local && typeof Reconhecimento.available === 'function') {
         try {
           const estado = await Reconhecimento.available({ langs: ['pt-BR'], processLocally: true });
@@ -142,7 +154,7 @@
       const explicacoes = { 'not-allowed': 'Permita o acesso ao microfone para usar a voz.', 'service-not-allowed': 'O serviço de reconhecimento não está disponível.', 'no-speech': 'Nenhuma fala foi detectada. Tente novamente.', 'audio-capture': 'Não foi possível acessar o microfone.', network: 'O serviço de voz deste navegador não respondeu. No Brave, tente o Google Chrome atualizado.' };
       mensagem('mensagem-voz', explicacoes[evento.error] || 'Não foi possível reconhecer a fala. Tente novamente.', true);
     };
-    reconhecimento.onend = () => { $('iniciar-voz').disabled = false; };
+    reconhecimento.onend = () => { if (!interpretando) $('iniciar-voz').disabled = false; };
     try { reconhecimento.start(); } catch { $('iniciar-voz').disabled = false; mensagem('mensagem-voz', 'Não foi possível iniciar o reconhecimento.', true); }
   }
   $('iniciar-voz').addEventListener('click', () => iniciarVoz(usarVozLocal));

@@ -60,6 +60,23 @@ paths:
       responses:
         '201': { description: Categoria criada }
         '409': { description: Categoria já existe }
+  /interpretar-voz:
+    post:
+      summary: Interpreta uma transcrição com Gemini, sem gravar lançamentos
+      parameters: [{ $ref: '#/components/parameters/escrita' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [texto]
+              properties: { texto: { type: string, maxLength: 500 } }
+      responses:
+        '200': { description: Retorna tipo, descrição e centavos para revisão }
+        '422': { description: Frase ambígua ou resposta inválida }
+        '429': { description: Limite de uso atingido }
+        '503': { description: Serviço indisponível }
   /conta:
     delete:
       summary: Exclui a conta, sessões e lançamentos

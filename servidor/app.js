@@ -7,6 +7,7 @@ const bcrypt = require('bcryptjs');
 const helmet = require('helmet');
 const { rateLimit } = require('express-rate-limit');
 const { criarLancamento, calcularResumo } = require('../incremento/regras');
+const { criarInterpretador } = require('./interpretar-voz');
 
 const emailValido = (email) => typeof email === 'string' && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const erro = (res, status, mensagem) => res.status(status).json({ erro: mensagem });
@@ -19,7 +20,7 @@ function validar(dados) {
   return criarLancamento(dados.tipo, dados);
 }
 
-function criarApp({ pool, secret, production = false, store }) {
+function criarApp({ pool, secret, production = false, store, interpretarVoz = criarInterpretador({ chave: process.env.GEMINI_API_KEY, modelo: process.env.GEMINI_MODEL }) }) {
   const app = express();
   if (production) app.set('trust proxy', 1);
   app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], styleSrc: ["'self'"], connectSrc: ["'self'"] } } }));
@@ -38,6 +39,7 @@ function criarApp({ pool, secret, production = false, store }) {
   });
   const limiteLogin = rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false, message: { erro: 'Muitas tentativas. Tente novamente mais tarde.' } });
   const autenticado = (req, res, next) => req.session.usuarioId ? next() : erro(res, 401, 'Entre na sua conta para continuar.');
+  const limiteVoz = rateLimit({ windowMs: 60 * 1000, limit: 10, standardHeaders: 'draft-7', legacyHeaders: false, message: { erro: 'Muitas interpretações. Aguarde um minuto.' } });
   const iniciarSessao = (req, id) => new Promise((resolve, reject) => req.session.regenerate((err) => {
     if (err) return reject(err);
     req.session.usuarioId = id;
@@ -84,6 +86,16 @@ function criarApp({ pool, secret, production = false, store }) {
   app.get('/api/categorias', autenticado, async (req, res) => {
     const resultado = await pool.query('SELECT id, nome FROM categorias WHERE usuario_id = $1 ORDER BY nome', [req.session.usuarioId]);
     res.json(resultado.rows);
+  });
+  app.post('/api/interpretar-voz', autenticado, limiteVoz, async (req, res) => {
+    const texto = typeof req.body?.texto === 'string' ? req.body.texto.trim() : '';
+    if (!texto || texto.length > 500) return erro(res, 400, 'Informe uma frase de até 500 caracteres.');
+    try { res.json(await interpretarVoz(texto)); }
+    catch (e) {
+      if (e.message === 'ambiguo' || e.message === 'resposta_invalida') return erro(res, 422, 'Não foi possível identificar com segurança um único lançamento. Confira a frase ou preencha manualmente.');
+      if (e.message === 'limite') return erro(res, 429, 'O limite de uso do serviço de interpretação foi atingido. Tente novamente mais tarde.');
+      return erro(res, 503, 'O serviço de interpretação está indisponível. Tente novamente ou preencha manualmente.');
+    }
   });
   app.post('/api/categorias', autenticado, async (req, res) => {
     const nome = typeof req.body?.nome === 'string' ? req.body.nome.trim() : '';
@@ -157,7 +169,7 @@ function criarApp({ pool, secret, production = false, store }) {
   app.use('/api', (req, res) => erro(res, 404, 'Recurso não encontrado.'));
   app.use(express.static(path.join(__dirname, '..', 'incremento'), { extensions: ['html'] }));
   app.use((err, req, res, next) => {
-    console.error(err);
+    console.error('Falha ao processar requisição.');
     if (res.headersSent) return next(err);
     erro(res, err.status === 400 || err.status === 413 ? err.status : 500, err.status === 413 ? 'Dados excedem o limite permitido.' : 'Não foi possível concluir a operação.');
   });
